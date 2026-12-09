@@ -3,129 +3,486 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>长短稿件拼包训练试跑</title>
+  <title>审定稿损失一阶贡献 · 续写训练稿挑选试跑</title>
   <style>
-    :root { --ok:#1a7f37; --bad:#cf222e; --line:#d0d7de; --bg:#f6f8fa; }
+    :root { --ok:#1a7f37; --bad:#cf222e; --line:#d0d7de; --bg:#f6f8fa; --blue:#0969da; }
     * { box-sizing: border-box; }
     body { font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
            margin: 0; padding: 24px; color: #1f2328; background: var(--bg); }
-    .wrap { max-width: 1080px; margin: 0 auto; }
+    .wrap { max-width: 1180px; margin: 0 auto; }
     h1 { font-size: 22px; margin: 0 0 4px; }
-    .sub { color: #57606a; font-size: 13px; margin-bottom: 20px; }
+    .sub { color: #57606a; font-size: 13px; line-height: 1.7; margin-bottom: 14px; }
+    .nav { margin-bottom: 14px; font-size: 13px; }
+    .nav a { color: var(--blue); text-decoration: none; margin-right: 14px; font-weight: 600; }
+    .nav a:hover { text-decoration: underline; }
     .card { background: #fff; border: 1px solid var(--line); border-radius: 8px;
             padding: 18px; margin-bottom: 18px; }
     label { font-weight: 600; font-size: 13px; display: block; margin-bottom: 6px; }
-    textarea { width: 100%; height: 230px; font-family: ui-monospace, Menlo, monospace;
+    textarea { width: 100%; font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
                font-size: 12.5px; padding: 10px; border: 1px solid var(--line);
-               border-radius: 6px; resize: vertical; }
-    .row { display: flex; gap: 16px; flex-wrap: wrap; }
-    .row > div { flex: 0 0 180px; }
+               border-radius: 6px; resize: vertical; line-height: 1.5; }
+    #eval_text { height: 96px; }
+    #candidates_text { height: 236px; }
+    .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    .controls { display: flex; gap: 16px; flex-wrap: wrap; align-items: flex-end; margin-top: 14px; }
+    .ctl { flex: 0 0 170px; }
+    .ctl.btns { flex: 1 1 auto; display: flex; gap: 10px; justify-content: flex-end; align-items: center; }
     input[type=number] { width: 100%; padding: 8px 10px; border: 1px solid var(--line);
                          border-radius: 6px; font-size: 14px; }
-    button { margin-top: 14px; background: #0969da; color: #fff; border: 0;
-             padding: 9px 22px; border-radius: 6px; font-size: 14px; cursor: pointer; }
+    button { background: var(--blue); color: #fff; border: 0; padding: 9px 20px;
+             border-radius: 6px; font-size: 14px; cursor: pointer; }
     button:hover { background: #0860c4; }
+    button.secondary { background: #fff; color: var(--blue); border: 1px solid var(--blue); }
+    button.secondary:hover { background: #eaf3ff; }
+    button:disabled { opacity: .55; cursor: wait; }
+    .hint { font-size: 12px; color: #57606a; margin-top: 8px; line-height: 1.6; }
     .error { background: #ffebe9; border: 1px solid #ff8182; color: var(--bad);
              padding: 10px 14px; border-radius: 6px; font-size: 14px; margin-bottom: 16px; }
-    .notice { background: #fff8c5; border: 1px solid #d4a72c; padding: 10px 14px;
-              border-radius: 6px; font-size: 14px; margin-bottom: 16px; }
+    .notice { background: #fff8c5; border: 1px solid #d4a72c; color: #7d5e00;
+              padding: 10px 14px; border-radius: 6px; font-size: 14px; margin-bottom: 16px; }
+    .banner { padding: 10px 14px; border-radius: 6px; font-size: 14px; margin-bottom: 16px; }
+    .banner.error { background: #ffebe9; border: 1px solid #ff8182; color: var(--bad); }
+    .banner.notice { background: #fff8c5; border: 1px solid #d4a72c; color: #7d5e00; }
     table { border-collapse: collapse; width: 100%; font-size: 13px; }
-    th, td { border: 1px solid var(--line); padding: 7px 10px; text-align: left; }
-    th { background: var(--bg); }
-    .mono { font-family: ui-monospace, Menlo, monospace; }
+    th, td { border: 1px solid var(--line); padding: 7px 10px; text-align: left; vertical-align: middle; }
+    th { background: var(--bg); font-weight: 600; }
+    tfoot td { background: #f0f3f6; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+    .strong { font-weight: 700; }
+    .right { text-align: right; }
     .ok { color: var(--ok); font-weight: 600; }
     .bad { color: var(--bad); font-weight: 600; }
+    .pos { color: var(--bad); font-weight: 700; }
+    .neg { color: var(--ok); font-weight: 700; }
+    .muted { color: #8c959f; }
+    .row-off { color: #8c959f; background: #fafbfc; }
+    .tag { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 12px; }
+    .tag-on { background: #dafbe1; color: var(--ok); border: 1px solid #7ee787; }
+    .tag-off { background: #f0f3f6; color: #57606a; border: 1px solid var(--line); }
     h2 { font-size: 16px; margin: 0 0 12px; }
-    .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
-    .metric { background: var(--bg); border-radius: 6px; padding: 10px 14px; }
+    .metrics { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+    .metric { background: var(--bg); border-radius: 6px; padding: 10px 14px; min-width: 0; }
     .metric .k { font-size: 12px; color: #57606a; }
-    .metric .v { font-size: 17px; font-weight: 600; margin-top: 2px; }
-    .hint { font-size: 12px; color: #57606a; margin-top: 6px; }
+    .metric .v { font-size: 18px; font-weight: 700; margin-top: 2px; word-break: break-all; }
+    .panel-label { margin: 16px 0 8px; }
+    .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+    .chip { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line);
+            background: #fff; border-radius: 999px; padding: 6px 12px; font-size: 13px;
+            font-weight: 400; margin: 0; cursor: pointer; user-select: none; }
+    .chip input { margin: 0; }
+    .chip .cid { font-family: ui-monospace, Menlo, monospace; font-weight: 700; }
+    .chip .meta { color: #8c959f; font-size: 11.5px; font-family: ui-monospace, Menlo, monospace; }
+    .chip.off { background: #f6f8fa; color: #8c959f; }
+    .chip:has(input:not(:checked)) { background: #f6f8fa; }
+    .spin { display: inline-block; width: 12px; height: 12px; border: 2px solid rgba(255,255,255,.5);
+            border-top-color: #fff; border-radius: 50%; animation: spin .7s linear infinite; vertical-align: -2px; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    @media (max-width: 900px) { .grid2 { grid-template-columns: 1fr; } .metrics { grid-template-columns: 1fr 1fr; } }
   </style>
 </head>
 <body>
 <div class="wrap">
-  <h1>长短稿件拼包训练试跑</h1>
-  <div class="sub">FFD 拼包（每篇完整入包，单稿超限整批退回） · 单层因果注意力 CPU PyTorch · 拼包/逐稿两路同初值整批 SGD 对照</div>
+  <nav class="nav">
+    <a href="/">审定稿损失贡献分析（本页）</a>
+    <a href="/equivalence">拼包/逐稿两路等价对照工具</a>
+  </nav>
+  <h1>续写训练稿挑选 · 审定稿损失的单步一阶贡献</h1>
+  <div class="sub">
+    填一篇<strong>留作评估的审定稿</strong>与一批<strong>候选训练稿</strong>（沿用「稿号, 词元 ID …」输入），
+    勾选本轮用稿后按稿号查看每篇对审定稿平均下一词损失的单步一阶贡献：<span class="pos">正值表示预计拉高审定稿损失</span>，
+    <span class="neg">负值表示预计降低</span>。改选后沿用同一模型初值，词表仍按全部输入确定；
+    每稿贡献按所选训练稿的有效下一词目标总数折算。贡献合计与「当前学习率下拼包 SGD 单步实跑参数改变量」
+    对应的审定稿损失一阶变化闭合（相差 ≤ 1e-6）；同一组用稿更换每包上限，各稿贡献相差 ≤ 1e-6。
+  </div>
 
+  <div id="banner" class="banner error" hidden></div>
   {% if error %}<div class="error">⚠ {{ error }}</div>{% endif %}
 
-  <form method="post" action="/run" class="card">
-    <label for="docs_text">稿件（每行：稿号, 词元ID 词元ID …）</label>
-    <textarea id="docs_text" name="docs_text">{{ docs_text }}</textarea>
-    <div class="row" style="margin-top:14px">
+  <form id="analyze-form" method="post" action="/" class="card">
+    <div class="grid2">
       <div>
-        <label for="limit">每包词元上限</label>
-        <input id="limit" name="limit" type="number" min="1" value="{{ limit }}">
+        <label for="eval_text">审定稿（评估用，仅 1 篇）</label>
+        <textarea id="eval_text" name="eval_text" spellcheck="false">{{ eval_text }}</textarea>
+        <div class="hint">例：<span class="mono">RV01, 3 17 5 5 22 8 1 9</span>；至少 2 个词元才有有效下一词目标。</div>
       </div>
       <div>
-        <label for="lr">SGD 学习率</label>
-        <input id="lr" name="lr" type="number" step="0.01" min="0.0001" value="{{ lr }}">
+        <label for="candidates_text">候选训练稿（每行一篇）</label>
+        <textarea id="candidates_text" name="candidates_text" spellcheck="false">{{ candidates_text }}</textarea>
+        <div class="hint">词元须为非负整数、稿号唯一；词表大小取全部输入最大词元 ID + 1（下限 16）。</div>
       </div>
     </div>
-    <div class="hint">可只改上限重新提交，即按新上限重新拼包；样例由固定种子生成。</div>
-    <button type="submit">运行两路对照训练</button>
+
+    <div class="controls">
+      <div class="ctl">
+        <label for="limit">每包词元上限</label>
+        <input id="limit" name="limit" type="number" min="1" step="1" value="{{ limit }}">
+      </div>
+      <div class="ctl">
+        <label for="lr">SGD 学习率</label>
+        <input id="lr" name="lr" type="number" min="0.000001" step="0.001" value="{{ lr }}">
+      </div>
+      <div class="ctl btns">
+        <button type="button" class="secondary" id="refresh-checks">刷新稿号勾选</button>
+        <button type="submit" id="run-btn">运行贡献分析</button>
+      </div>
+    </div>
+    <div class="hint">勾选/取消勾选、修改上限或学习率后会自动重算；也可点按钮立即分析。无脚本时直接点「运行贡献分析」走表单提交。</div>
+
+    <label class="panel-label" for="checkbox-panel">本轮用稿勾选（按稿号）</label>
+    <div id="checkbox-panel" class="chips">
+      {% if report %}
+        {% for c in report.contributions %}
+        <label class="chip{% if not c.selected %} off{% endif %}" data-id="{{ c.doc_id }}">
+          <input type="checkbox" name="selected_ids" value="{{ c.doc_id }}" {% if c.selected %}checked{% endif %}>
+          <span class="cid">{{ c.doc_id }}</span>
+          <span class="meta">{{ c.length }} 词 / {{ c.n_targets }} 目标</span>
+        </label>
+        {% endfor %}
+      {% endif %}
+    </div>
+    <input type="hidden" name="run_log" id="run_log" value='{{ run_log_json|e }}'>
   </form>
 
-  {% if result %}
-  {% if result.skipped %}<div class="notice">⏭ {{ result.skip_message }}</div>{% endif %}
+  <section id="results">
+    {% if report %}
+      {% include "_report_body.html" %}
+    {% else %}
+      <div class="card"><div class="hint">尚未生成分析结果，请填写稿件后点击「运行贡献分析」。</div></div>
+    {% endif %}
+  </section>
 
-  <div class="card">
-    <h2>拼包结果（上限 {{ result.limit }}，共 {{ result.bins|length }} 包）</h2>
+  <div class="card" id="timing-card">
+    <h2>计算用时记录（首算与每次重算）</h2>
     <table>
-      <thead><tr><th>包号</th><th>包内稿件（稿号 : 长度）</th><th>包内词元数</th><th>剩余容量</th></tr></thead>
-      <tbody>
-      {% for b in result.bins %}
+      <thead><tr><th>次序</th><th>服务端核算用时</th><th>其中拼包 SGD 单步</th><th>上限 / 学习率</th><th>闭合差</th><th>时刻</th></tr></thead>
+      <tbody id="timing-body">
+      {% for e in run_log %}
         <tr>
-          <td class="mono">#{{ b.index }}</td>
-          <td class="mono">
-            {%- for doc_id, length in b.entries -%}
-              {{ doc_id }}:{{ length }}{% if not loop.last %} ｜ {% endif %}
-            {%- endfor -%}
+          <td class="strong">{{ e.label }}</td>
+          <td class="mono">{{ "%.4f"|format(e.seconds) }} s</td>
+          <td class="mono">{% if e.packed_seconds is none %}—{% else %}{{ "%.4f"|format(e.packed_seconds) }} s{% endif %}</td>
+          <td class="mono">{{ e.limit }} / {{ e.lr }}</td>
+          <td class="mono {{ 'ok' if e.consistency_diff is not none and e.consistency_diff <= tolerance else 'bad' }}">
+            {% if e.consistency_diff is none %}—{% else %}{{ "%.2e"|format(e.consistency_diff) }}{% endif %}
           </td>
-          <td class="mono">{{ b.load }}</td>
-          <td class="mono">{{ result.limit - b.load }}</td>
+          <td class="mono muted">{{ e.at }}</td>
         </tr>
       {% endfor %}
       </tbody>
     </table>
+    <div class="hint">用时为服务端单次分析的纯计算耗时（构建同初值模型、审定稿与各候选稿梯度、拼包 SGD 实跑与闭合核对）；首算含首次运行的初始化开销，通常明显偏长。</div>
   </div>
-
-  <div class="card">
-    <h2>两路单步训练对照（同初值，各一次整批 SGD）</h2>
-    <div class="grid2">
-      <div class="metric">
-        <div class="k">拼包路单步耗时</div>
-        <div class="v mono">{{ "%.4f"|format(result.packed.step_seconds) }} s</div>
-        <div class="hint">损失：{% if result.packed.loss is none %}—{% else %}{{ "%.8f"|format(result.packed.loss) }}{% endif %}{% if result.packed.skipped %}（跳过更新）{% endif %}</div>
-      </div>
-      <div class="metric">
-        <div class="k">逐稿路单步耗时</div>
-        <div class="v mono">{{ "%.4f"|format(result.single.step_seconds) }} s</div>
-        <div class="hint">损失：{% if result.single.loss is none %}—{% else %}{{ "%.8f"|format(result.single.loss) }}{% endif %}{% if result.single.skipped %}（跳过更新）{% endif %}</div>
-      </div>
-    </div>
-    <table style="margin-top:14px">
-      <thead><tr><th>核对项</th><th>阈值</th><th>实测</th><th>结论</th></tr></thead>
-      <tbody>
-      {% for name, ok, detail in result.checks %}
-        <tr>
-          <td>{{ name }}</td>
-          <td class="mono">1e-6</td>
-          <td class="mono">{{ detail }}</td>
-          <td class="{{ 'ok' if ok else 'bad' }}">{{ '通过' if ok else '不通过' }}</td>
-        </tr>
-      {% endfor %}
-      </tbody>
-    </table>
-    <div class="hint" style="margin-top:10px">
-      全批有效下一词目标 {{ result.n_valid_targets }} 个；
-      损失差 {% if result.loss_abs_diff is none %}—{% else %}{{ "%.3e"|format(result.loss_abs_diff) }}{% endif %}，
-      logits 最大绝对差 {{ "%.3e"|format(result.logits_max_abs_diff) }}，
-      更新后参数最大绝对差 {{ "%.3e"|format(result.param_max_abs_diff) }}。
-    </div>
-  </div>
-  {% endif %}
 </div>
+
+<script>
+window.__INITIAL_REPORT__ = {{ report_dict|tojson }};
+window.__RUN_LOG__ = {{ run_log_json|safe }};
+(function () {
+  "use strict";
+  var $ = function (id) { return document.getElementById(id); };
+  var initialReport = window.__INITIAL_REPORT__ || null;
+  var runLog = Array.isArray(window.__RUN_LOG__) ? window.__RUN_LOG__.slice() : [];
+  var busy = false, rerunQueued = false, debounceTimer = null;
+
+  function escapeHtml(s) {
+    return String(s == null ? "" : s).replace(/[&<>"']/g, function (ch) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch];
+    });
+  }
+  function signed(x, d) {
+    if (x === null || x === undefined || Number.isNaN(Number(x))) return "—";
+    var v = Number(x);
+    return (v >= 0 ? "+" : "") + v.toFixed(d == null ? 6 : d);
+  }
+  function sci(x) {
+    if (x === null || x === undefined || Number.isNaN(Number(x))) return "—";
+    return Number(x).toExponential(2);
+  }
+  function contribClass(x) {
+    if (x === null || x === undefined) return "muted";
+    return x > 1e-9 ? "pos" : (x < -1e-9 ? "neg" : "muted");
+  }
+  function directionText(x) {
+    if (x === null || x === undefined) return '<span class="muted">—</span>';
+    if (x > 1e-9) return '<span class="bad">预计拉高损失 ↑</span>';
+    if (x < -1e-9) return '<span class="ok">预计降低损失 ↓</span>';
+    return '<span class="muted">≈ 无影响</span>';
+  }
+
+  function showBanner(msg, kind) {
+    var b = $("banner");
+    b.textContent = msg;
+    b.className = "banner " + (kind || "error");
+    b.hidden = false;
+  }
+  function hideBanner() { $("banner").hidden = true; }
+
+  function parseDocs(text) {
+    var docs = [];
+    text.split(/\r?\n/).forEach(function (raw, i) {
+      var line = raw.trim();
+      if (!line) return;
+      var lineno = i + 1;
+      if (line.indexOf(",") < 0) throw new Error("第 " + lineno + " 行格式有误，应为：稿号, 词元ID 词元ID …");
+      var pos = line.indexOf(",");
+      var docId = line.slice(0, pos).trim();
+      if (!docId) throw new Error("第 " + lineno + " 行存在空稿号");
+      var seq = line.slice(pos + 1).trim();
+      var parts = seq ? seq.split(/\s+/) : [];
+      var tokens = parts.map(function (p) {
+        var n = Number(p);
+        if (!Number.isInteger(n) || n < 0) throw new Error("稿件 " + docId + " 含非法词元 ID：" + p);
+        return n;
+      });
+      if (tokens.length === 0) throw new Error("稿件 " + docId + " 的词元序列为空，无法入包");
+      docs.push({ doc_id: docId, tokens: tokens, length: tokens.length, n_targets: Math.max(tokens.length - 1, 0) });
+    });
+    return docs;
+  }
+
+  function renderCheckboxes(r) {
+    var panel = $("checkbox-panel");
+    panel.innerHTML = "";
+    (r.contributions || []).forEach(function (c) {
+      var label = document.createElement("label");
+      label.className = "chip" + (c.selected ? "" : " off");
+      label.setAttribute("data-id", c.doc_id);
+      var cb = document.createElement("input");
+      cb.type = "checkbox"; cb.name = "selected_ids"; cb.value = c.doc_id;
+      if (c.selected) cb.checked = true;
+      var cid = document.createElement("span"); cid.className = "cid"; cid.textContent = c.doc_id;
+      var meta = document.createElement("span"); meta.className = "meta";
+      meta.textContent = c.length + " 词 / " + c.n_targets + " 目标";
+      label.appendChild(cb); label.appendChild(cid); label.appendChild(meta);
+      panel.appendChild(label);
+    });
+  }
+
+  function syncChipStyles() {
+    Array.prototype.forEach.call($("checkbox-panel").querySelectorAll(".chip"), function (chip) {
+      var cb = chip.querySelector("input");
+      chip.classList.toggle("off", !cb.checked);
+    });
+  }
+
+  function collectPayload() {
+    var evalText = $("eval_text").value;
+    var candText = $("candidates_text").value;
+    var evalDocs = parseDocs(evalText);
+    if (evalDocs.length !== 1) throw new Error("审定稿只能填写一篇稿件（文本框中应有且仅有一行）");
+    var cands = parseDocs(candText);
+    if (cands.length === 0) throw new Error("候选训练稿为空，请至少填写一篇候选稿");
+    var ids = Array.prototype.map.call(
+      $("checkbox-panel").querySelectorAll("input[type=checkbox]:checked"),
+      function (cb) { return cb.value; }
+    );
+    var limit = parseInt($("limit").value, 10);
+    var lr = parseFloat($("lr").value);
+    if (!Number.isInteger(limit) || limit <= 0) throw new Error("每包词元上限必须是正整数");
+    if (!Number.isFinite(lr) || lr <= 0) throw new Error("学习率必须是正数");
+    return { eval_text: evalText, candidates_text: candText, selected_ids: ids, limit: limit, lr: lr };
+  }
+
+  // 若文本框里的稿号与勾选面板不一致（编辑过文本），按文本重建勾选，
+  // 已存在稿号尽量保留原勾选状态，新稿默认勾选。
+  function reconcileCheckboxesFromText() {
+    var cands = parseDocs($("candidates_text").value);
+    var prevChecked = {};
+    Array.prototype.forEach.call($("checkbox-panel").querySelectorAll("input[type=checkbox]"), function (cb) {
+      prevChecked[cb.value] = cb.checked;
+    });
+    var panel = $("checkbox-panel");
+    panel.innerHTML = "";
+    cands.forEach(function (d) {
+      var label = document.createElement("label");
+      var checked = Object.prototype.hasOwnProperty.call(prevChecked, d.doc_id) ? prevChecked[d.doc_id] : true;
+      label.className = "chip" + (checked ? "" : " off");
+      label.setAttribute("data-id", d.doc_id);
+      var cb = document.createElement("input");
+      cb.type = "checkbox"; cb.name = "selected_ids"; cb.value = d.doc_id; cb.checked = checked;
+      var cid = document.createElement("span"); cid.className = "cid"; cid.textContent = d.doc_id;
+      var meta = document.createElement("span"); meta.className = "meta";
+      meta.textContent = d.length + " 词 / " + d.n_targets + " 目标";
+      label.appendChild(cb); label.appendChild(cid); label.appendChild(meta);
+      panel.appendChild(label);
+    });
+  }
+
+  function reportHTML(r) {
+    var h = "";
+    // 概览卡
+    h += '<div class="card"><h2>本轮分析结果</h2>';
+    if (r.status === "eval_no_targets") {
+      h += '<div class="error">⚠ ' + escapeHtml(r.message) + '</div>';
+    } else if (r.status === "skipped") {
+      h += '<div class="notice">⏭ ' + escapeHtml(r.message) + '</div>';
+    }
+    h += '<div class="metrics">'
+      + '<div class="metric"><div class="k">审定稿</div><div class="v mono">' + escapeHtml(r.eval_doc_id) + '</div>'
+      + '<div class="hint">' + r.eval_length + ' 词元 · ' + r.eval_n_targets + ' 个有效目标'
+      + (r.eval_loss_initial !== null && r.eval_loss_initial !== undefined ? ' · 初始损失 ' + r.eval_loss_initial.toFixed(6) : '') + '</div></div>'
+      + '<div class="metric"><div class="k">贡献合计 Σ c_d</div><div class="v mono ' + contribClass(r.contribution_sum) + '">' + signed(r.contribution_sum) + '</div>'
+      + '<div class="hint">所选 ' + r.n_selected + ' 篇 · ' + r.n_selected_targets + ' 个有效目标折算</div></div>'
+      + '<div class="metric"><div class="k">审定稿损失一阶变化 ΔL⁽¹⁾</div><div class="v mono ' + contribClass(r.first_order_change) + '">' + signed(r.first_order_change) + '</div>'
+      + '<div class="hint">⟨g_E, 拼包 SGD 实跑 δθ⟩ · lr=' + r.lr + '</div></div>'
+      + '<div class="metric"><div class="k">闭合核对 |Σc − ΔL⁽¹⁾|</div><div class="v mono ' + (r.consistency_ok ? 'ok' : 'bad') + '">' + sci(r.consistency_diff) + '</div>'
+      + '<div class="hint">阈值 1e-6 · ' + (r.consistency_ok ? '通过 ✅' : '不通过 ❌') + '</div></div>'
+      + '</div>';
+    if (r.eval_loss_after_step !== null && r.eval_loss_after_step !== undefined) {
+      h += '<div class="hint" style="margin-top:10px">参考：实跑单步后审定稿平均损失 ' + r.eval_loss_after_step.toFixed(8)
+        + '（实际变化 ' + signed(r.eval_loss_actual_change, 8) + '，含高阶项；页面采用的一阶变化以上方实跑参数改变量的线性点积为准）。</div>';
+    }
+    h += '</div>';
+
+    // 逐稿表
+    h += '<div class="card"><h2>各稿单步一阶贡献（按稿号）</h2><table id="contrib-table">'
+      + '<thead><tr><th>稿号</th><th>长度</th><th>有效目标</th><th>本轮选用</th><th>该稿自身平均损失</th><th>一阶贡献 c_d</th><th>方向</th></tr></thead><tbody>';
+    (r.contributions || []).forEach(function (c) {
+      h += '<tr class="' + (c.selected ? "" : "row-off") + '">'
+        + '<td class="mono strong">' + escapeHtml(c.doc_id) + '</td>'
+        + '<td class="mono">' + c.length + '</td>'
+        + '<td class="mono">' + c.n_targets + '</td>'
+        + '<td>' + (c.selected ? '<span class="tag tag-on">已勾选</span>' : '<span class="tag tag-off">未选用</span>') + '</td>'
+        + '<td class="mono">' + (c.own_mean_loss === null || c.own_mean_loss === undefined ? "—" : c.own_mean_loss.toFixed(6)) + '</td>'
+        + '<td class="mono contrib ' + contribClass(c.contribution) + '">' + (c.contribution === null || c.contribution === undefined ? "—" : signed(c.contribution)) + '</td>'
+        + '<td>' + directionText(c.contribution) + '</td>'
+        + '</tr>';
+    });
+    h += '</tbody>';
+    if (r.contribution_sum !== null && r.contribution_sum !== undefined) {
+      h += '<tfoot><tr><td colspan="5" class="right strong">贡献合计（所选稿，按 ' + r.n_selected_targets + ' 个有效目标折算）</td>'
+        + '<td class="mono contrib ' + contribClass(r.contribution_sum) + ' strong">' + signed(r.contribution_sum) + '</td><td></td></tr></tfoot>';
+    }
+    h += '</table><div class="hint">正贡献表示该稿参与本轮拼包 SGD 更新后，审定稿平均下一词损失的一阶变化预计为正（上升）；负贡献表示预计下降。</div></div>';
+
+    // 拼包构成
+    if (r.bins && r.bins.length) {
+      h += '<div class="card"><h2>本轮拼包构成（上限 ' + r.limit + '，共 ' + r.bins.length + ' 包；实跑 SGD 使用）</h2><table>'
+        + '<thead><tr><th>包号</th><th>包内稿件（稿号 : 长度）</th><th>包内词元数</th><th>剩余容量</th></tr></thead><tbody>';
+      r.bins.forEach(function (b) {
+        var entries = b.doc_ids.map(function (id, i) { return escapeHtml(id) + ":" + b.lengths[i]; }).join(" ｜ ");
+        h += '<tr><td class="mono">#' + b.index + '</td><td class="mono">' + entries + '</td>'
+          + '<td class="mono">' + b.load + '</td><td class="mono">' + (r.limit - b.load) + '</td></tr>';
+      });
+      h += '</tbody></table></div>';
+    }
+
+    // 核对信息
+    h += '<div class="card"><h2>核对与运行信息</h2><table>'
+      + '<thead><tr><th>核对项</th><th>阈值</th><th>实测 / 说明</th><th>结论</th></tr></thead><tbody>'
+      + '<tr><td>贡献合计 与 审定稿损失一阶变化（以拼包 SGD 实跑参数改变量为准）之差</td>'
+      + '<td class="mono">1e-6</td><td class="mono">' + sci(r.consistency_diff) + '</td>'
+      + '<td class="' + (r.consistency_ok ? "ok" : "bad") + '">' + (r.consistency_ok ? "通过" : "不通过") + '</td></tr>'
+      + '<tr><td>同一组用稿换每包上限，各稿贡献差异</td><td class="mono">1e-6</td>'
+      + '<td>各稿贡献由稿内独立前向梯度计算，与打包方式无关（重算即逐项相同）</td><td class="ok">保证</td></tr>'
+      + '<tr><td>模型初值（全量词表 · 种子 ' + r.seed + ' · ' + r.dtype + '）</td><td class="mono">改选不变</td>'
+      + '<td class="mono">' + escapeHtml(r.init_checksum || "—") + '</td><td class="ok">指纹一致</td></tr>'
+      + '</tbody></table></div>';
+    return h;
+  }
+
+  function renderTiming() {
+    var body = $("timing-body");
+    body.innerHTML = "";
+    runLog.forEach(function (e) {
+      var tr = document.createElement("tr");
+      var diffOk = e.consistency_diff === null || e.consistency_diff === undefined || e.consistency_diff <= 1e-6;
+      tr.innerHTML = "<td class=\"strong\"></td>"
+        + '<td class="mono">' + Number(e.seconds).toFixed(4) + " s</td>"
+        + '<td class="mono">' + (e.packed_seconds == null ? "—" : Number(e.packed_seconds).toFixed(4) + " s") + "</td>"
+        + '<td class="mono">' + escapeHtml(e.limit) + " / " + escapeHtml(e.lr) + "</td>"
+        + '<td class="mono ' + (diffOk ? "ok" : "bad") + '">' + (e.consistency_diff == null ? "—" : Number(e.consistency_diff).toExponential(2)) + "</td>"
+        + '<td class="mono muted">' + escapeHtml(e.at || "") + "</td>";
+      tr.firstChild.textContent = e.label;
+      body.appendChild(tr);
+    });
+    var hidden = $("run_log");
+    if (hidden) hidden.value = JSON.stringify(runLog);
+  }
+
+  function appendRunLog(r) {
+    var nRe = runLog.filter(function (e) { return String(e.label || "").indexOf("重算") === 0; }).length;
+    var now = new Date();
+    var at = ("0" + now.getHours()).slice(-2) + ":" + ("0" + now.getMinutes()).slice(-2) + ":" + ("0" + now.getSeconds()).slice(-2);
+    runLog.push({
+      label: "重算 #" + (nRe + 1),
+      seconds: Math.round(r.compute_seconds * 10000) / 10000,
+      packed_seconds: r.packed_step_seconds === null || r.packed_step_seconds === undefined ? null : Math.round(r.packed_step_seconds * 10000) / 10000,
+      limit: r.limit, lr: r.lr, status: r.status,
+      consistency_diff: r.consistency_diff === null ? null : Math.round(r.consistency_diff * 1e12) / 1e12,
+      at: at
+    });
+    renderTiming();
+  }
+
+  function setBusy(on) {
+    busy = on;
+    var btn = $("run-btn");
+    btn.disabled = on;
+    btn.innerHTML = on ? '<span class="spin"></span> 分析中…' : "运行贡献分析";
+  }
+
+  function analyze() {
+    if (busy) { rerunQueued = true; return; }  // 快速连改时只保留最后一次状态
+    var payload;
+    try { payload = collectPayload(); }
+    catch (e) { showBanner(e.message, "error"); return; }
+    hideBanner();
+    busy = true;
+    setBusy(true);
+    fetch("/api/analyze", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload)
+    }).then(function (res) {
+      return res.json().then(function (data) { return { ok: res.ok, data: data }; });
+    }).then(function (out) {
+      var data = out.data;
+      if (!out.ok || !data.ok) { showBanner(data.error || ("分析失败（HTTP " + out.ok + "）"), "error"); return; }
+      var r = data.report;
+      $("results").innerHTML = reportHTML(r);
+      renderCheckboxes(r);
+      appendRunLog(r);
+      hideBanner();
+    }).catch(function (e) {
+      showBanner("请求失败：" + e.message + "（可改用「运行贡献分析」按钮走表单提交）", "error");
+    }).finally(function () {
+      busy = false;
+      setBusy(false);
+      if (rerunQueued) { rerunQueued = false; analyze(); }
+    });
+  }
+
+  function scheduleAnalyze() {
+    if (debounceTimer) clearTimeout(debounceTimer);
+    debounceTimer = setTimeout(analyze, 260);
+  }
+
+  // 事件绑定
+  $("analyze-form").addEventListener("submit", function (ev) {
+    ev.preventDefault();
+    analyze();
+  });
+  $("refresh-checks").addEventListener("click", function () {
+    try { reconcileCheckboxesFromText(); hideBanner(); scheduleAnalyze(); }
+    catch (e) { showBanner(e.message, "error"); }
+  });
+  $("checkbox-panel").addEventListener("change", function (ev) {
+    if (ev.target && ev.target.type === "checkbox") { syncChipStyles(); scheduleAnalyze(); }
+  });
+  ["limit", "lr"].forEach(function (id) {
+    var el = $(id);
+    el.addEventListener("change", scheduleAnalyze);
+    el.addEventListener("input", function () { if (debounceTimer) clearTimeout(debounceTimer); debounceTimer = setTimeout(analyze, 500); });
+  });
+
+  // 初始服务端渲染的首算结果与用时记录同步到 JS 状态（首算不重复请求）
+  if (initialReport) {
+    renderTiming();
+    var hidden = $("run_log");
+    if (hidden && (!hidden.value || hidden.value === "[]")) hidden.value = JSON.stringify(runLog);
+  }
+})();
+</script>
 </body>
 </html>

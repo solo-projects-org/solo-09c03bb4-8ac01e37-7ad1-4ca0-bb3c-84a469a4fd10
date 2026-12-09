@@ -167,3 +167,14 @@ def run_experiment(
         skip_message=skip_message,
         checks=checks,
     )
+
+
+# 新功能（审定稿损失一阶贡献分析）的引擎入口在此再导出，
+# 方便调用方统一从 app.trainer 引用；contribution 不依赖 trainer，无循环导入。
+from .contribution import (  # noqa: E402,F401
+    ContributionReport,
+    DraftContribution,
+    analyze_contributions,
+    compute_contributions,
+    run_contribution_analysis,
+)

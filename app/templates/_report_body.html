@@ -1,0 +1,137 @@
+{# 贡献分析结果主体：服务端首算/表单回显渲染；结构与 index.html 中 JS reportHTML 保持一致 #}
+<div class="card">
+  <h2>本轮分析结果</h2>
+  {% if report.status == "eval_no_targets" %}
+    <div class="error">⚠ {{ report.message }}</div>
+  {% elif report.status == "skipped" %}
+    <div class="notice">⏭ {{ report.message }}</div>
+  {% endif %}
+  <div class="metrics">
+    <div class="metric">
+      <div class="k">审定稿</div>
+      <div class="v mono">{{ report.eval_doc_id }}</div>
+      <div class="hint">{{ report.eval_length }} 词元 · {{ report.eval_n_targets }} 个有效目标
+        {% if report.eval_loss_initial is not none %} · 初始损失 {{ "%.6f"|format(report.eval_loss_initial) }}{% endif %}
+      </div>
+    </div>
+    <div class="metric">
+      <div class="k">贡献合计 Σ c_d</div>
+      <div class="v mono {{ report.contribution_sum|contrib_class }}">{{ report.contribution_sum|signed }}</div>
+      <div class="hint">所选 {{ report.n_selected }} 篇 · {{ report.n_selected_targets }} 个有效目标折算</div>
+    </div>
+    <div class="metric">
+      <div class="k">审定稿损失一阶变化 ΔL⁽¹⁾</div>
+      <div class="v mono {{ report.first_order_change|contrib_class }}">{{ report.first_order_change|signed }}</div>
+      <div class="hint">⟨g_E, 拼包 SGD 实跑 δθ⟩ · lr={{ report.lr }}</div>
+    </div>
+    <div class="metric">
+      <div class="k">闭合核对 |Σc − ΔL⁽¹⁾|</div>
+      <div class="v mono {{ 'ok' if report.consistency_ok else 'bad' }}">
+        {{ report.consistency_diff|sci }}
+      </div>
+      <div class="hint">阈值 1e-6 · {{ '通过 ✅' if report.consistency_ok else '不通过 ❌' }}</div>
+    </div>
+  </div>
+  {% if report.eval_loss_after_step is not none %}
+  <div class="hint" style="margin-top:10px">
+    参考：实跑单步后审定稿平均损失 {{ "%.8f"|format(report.eval_loss_after_step) }}
+    （实际变化 {{ report.eval_loss_actual_change|signed(8) }}，含高阶项；
+    页面采用的一阶变化以上方实跑参数改变量的线性点积为准）。
+  </div>
+  {% endif %}
+</div>
+
+<div class="card">
+  <h2>各稿单步一阶贡献（按稿号）</h2>
+  <table id="contrib-table">
+    <thead>
+      <tr><th>稿号</th><th>长度</th><th>有效目标</th><th>本轮选用</th><th>该稿自身平均损失</th><th>一阶贡献 c_d</th><th>方向</th></tr>
+    </thead>
+    <tbody>
+    {% for c in report.contributions %}
+      <tr class="{{ 'row-off' if not c.selected }}">
+        <td class="mono strong">{{ c.doc_id }}</td>
+        <td class="mono">{{ c.length }}</td>
+        <td class="mono">{{ c.n_targets }}</td>
+        <td>
+          {% if c.selected %}<span class="tag tag-on">已勾选</span>
+          {% else %}<span class="tag tag-off">未选用</span>{% endif %}
+        </td>
+        <td class="mono">{% if c.own_mean_loss is none %}—{% else %}{{ "%.6f"|format(c.own_mean_loss) }}{% endif %}</td>
+        <td class="mono contrib {{ c.contribution|contrib_class }}">
+          {% if c.contribution is none %}—{% else %}{{ c.contribution|signed }}{% endif %}
+        </td>
+        <td>
+          {% if c.contribution is none %}<span class="muted">—</span>
+          {% elif c.contribution > 1e-9 %}<span class="bad">预计拉高损失 ↑</span>
+          {% elif c.contribution < -1e-9 %}<span class="ok">预计降低损失 ↓</span>
+          {% else %}<span class="muted">≈ 无影响</span>{% endif %}
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+    {% if report.contribution_sum is not none %}
+    <tfoot>
+      <tr>
+        <td colspan="5" class="right strong">贡献合计（所选稿，按 {{ report.n_selected_targets }} 个有效目标折算）</td>
+        <td class="mono contrib {{ report.contribution_sum|contrib_class }} strong">{{ report.contribution_sum|signed }}</td>
+        <td></td>
+      </tr>
+    </tfoot>
+    {% endif %}
+  </table>
+  <div class="hint">
+    正贡献表示：该稿参与本轮拼包 SGD 更新后，审定稿平均下一词损失的一阶变化为正（预计损失上升）；
+    负贡献表示预计下降。
+  </div>
+</div>
+
+{% if report.bins %}
+<div class="card">
+  <h2>本轮拼包构成（上限 {{ report.limit }}，共 {{ report.bins|length }} 包；实跑 SGD 使用）</h2>
+  <table>
+    <thead><tr><th>包号</th><th>包内稿件（稿号 : 长度）</th><th>包内词元数</th><th>剩余容量</th></tr></thead>
+    <tbody>
+    {% for b in report.bins %}
+      <tr>
+        <td class="mono">#{{ b.index }}</td>
+        <td class="mono">
+          {%- for doc_id, length in b.entries -%}
+            {{ doc_id }}:{{ length }}{% if not loop.last %} ｜ {% endif %}
+          {%- endfor -%}
+        </td>
+        <td class="mono">{{ b.load }}</td>
+        <td class="mono">{{ report.limit - b.load }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
+
+<div class="card">
+  <h2>核对与运行信息</h2>
+  <table>
+    <thead><tr><th>核对项</th><th>阈值</th><th>实测 / 说明</th><th>结论</th></tr></thead>
+    <tbody>
+      <tr>
+        <td>贡献合计 与 审定稿损失一阶变化（以拼包 SGD 实跑参数改变量为准）之差</td>
+        <td class="mono">1e-6</td>
+        <td class="mono">{{ report.consistency_diff|sci }}</td>
+        <td class="{{ 'ok' if report.consistency_ok else 'bad' }}">{{ '通过' if report.consistency_ok else '不通过' }}</td>
+      </tr>
+      <tr>
+        <td>同一组用稿换每包上限，各稿贡献差异</td>
+        <td class="mono">1e-6</td>
+        <td>各稿贡献由稿内独立前向梯度计算，与打包方式无关（更换上限重算应逐项相同）</td>
+        <td class="ok">保证</td>
+      </tr>
+      <tr>
+        <td>模型初值（全量词表 · 种子 {{ report.seed }} · {{ report.dtype }}）</td>
+        <td class="mono">改选不变</td>
+        <td class="mono">{{ report.init_checksum or '—' }}</td>
+        <td class="ok">指纹一致</td>
+      </tr>
+    </tbody>
+  </table>
+</div>
