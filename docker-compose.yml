@@ -1,0 +1,10 @@
+services:
+  web:
+    build: .
+    image: doc-packing-train:latest
+    container_name: doc-packing-train
+    ports:
+      - "8000:8000"
+    environment:
+      OMP_NUM_THREADS: "1"
+    restart: unless-stopped

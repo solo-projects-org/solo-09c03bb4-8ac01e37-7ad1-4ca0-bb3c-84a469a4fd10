@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>长短稿件拼包训练试跑</title>
+  <style>
+    :root { --ok:#1a7f37; --bad:#cf222e; --line:#d0d7de; --bg:#f6f8fa; }
+    * { box-sizing: border-box; }
+    body { font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+           margin: 0; padding: 24px; color: #1f2328; background: var(--bg); }
+    .wrap { max-width: 1080px; margin: 0 auto; }
+    h1 { font-size: 22px; margin: 0 0 4px; }
+    .sub { color: #57606a; font-size: 13px; margin-bottom: 20px; }
+    .card { background: #fff; border: 1px solid var(--line); border-radius: 8px;
+            padding: 18px; margin-bottom: 18px; }
+    label { font-weight: 600; font-size: 13px; display: block; margin-bottom: 6px; }
+    textarea { width: 100%; height: 230px; font-family: ui-monospace, Menlo, monospace;
+               font-size: 12.5px; padding: 10px; border: 1px solid var(--line);
+               border-radius: 6px; resize: vertical; }
+    .row { display: flex; gap: 16px; flex-wrap: wrap; }
+    .row > div { flex: 0 0 180px; }
+    input[type=number] { width: 100%; padding: 8px 10px; border: 1px solid var(--line);
+                         border-radius: 6px; font-size: 14px; }
+    button { margin-top: 14px; background: #0969da; color: #fff; border: 0;
+             padding: 9px 22px; border-radius: 6px; font-size: 14px; cursor: pointer; }
+    button:hover { background: #0860c4; }
+    .error { background: #ffebe9; border: 1px solid #ff8182; color: var(--bad);
+             padding: 10px 14px; border-radius: 6px; font-size: 14px; margin-bottom: 16px; }
+    .notice { background: #fff8c5; border: 1px solid #d4a72c; padding: 10px 14px;
+              border-radius: 6px; font-size: 14px; margin-bottom: 16px; }
+    table { border-collapse: collapse; width: 100%; font-size: 13px; }
+    th, td { border: 1px solid var(--line); padding: 7px 10px; text-align: left; }
+    th { background: var(--bg); }
+    .mono { font-family: ui-monospace, Menlo, monospace; }
+    .ok { color: var(--ok); font-weight: 600; }
+    .bad { color: var(--bad); font-weight: 600; }
+    h2 { font-size: 16px; margin: 0 0 12px; }
+    .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+    .metric { background: var(--bg); border-radius: 6px; padding: 10px 14px; }
+    .metric .k { font-size: 12px; color: #57606a; }
+    .metric .v { font-size: 17px; font-weight: 600; margin-top: 2px; }
+    .hint { font-size: 12px; color: #57606a; margin-top: 6px; }
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <h1>长短稿件拼包训练试跑</h1>
+  <div class="sub">FFD 拼包（每篇完整入包，单稿超限整批退回） · 单层因果注意力 CPU PyTorch · 拼包/逐稿两路同初值整批 SGD 对照</div>
+
+  {% if error %}<div class="error">⚠ {{ error }}</div>{% endif %}
+
+  <form method="post" action="/run" class="card">
+    <label for="docs_text">稿件（每行：稿号, 词元ID 词元ID …）</label>
+    <textarea id="docs_text" name="docs_text">{{ docs_text }}</textarea>
+    <div class="row" style="margin-top:14px">
+      <div>
+        <label for="limit">每包词元上限</label>
+        <input id="limit" name="limit" type="number" min="1" value="{{ limit }}">
+      </div>
+      <div>
+        <label for="lr">SGD 学习率</label>
+        <input id="lr" name="lr" type="number" step="0.01" min="0.0001" value="{{ lr }}">
+      </div>
+    </div>
+    <div class="hint">可只改上限重新提交，即按新上限重新拼包；样例由固定种子生成。</div>
+    <button type="submit">运行两路对照训练</button>
+  </form>
+
+  {% if result %}
+  {% if result.skipped %}<div class="notice">⏭ {{ result.skip_message }}</div>{% endif %}
+
+  <div class="card">
+    <h2>拼包结果（上限 {{ result.limit }}，共 {{ result.bins|length }} 包）</h2>
+    <table>
+      <thead><tr><th>包号</th><th>包内稿件（稿号 : 长度）</th><th>包内词元数</th><th>剩余容量</th></tr></thead>
+      <tbody>
+      {% for b in result.bins %}
+        <tr>
+          <td class="mono">#{{ b.index }}</td>
+          <td class="mono">
+            {%- for doc_id, length in b.entries -%}
+              {{ doc_id }}:{{ length }}{% if not loop.last %} ｜ {% endif %}
+            {%- endfor -%}
+          </td>
+          <td class="mono">{{ b.load }}</td>
+          <td class="mono">{{ result.limit - b.load }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <div class="card">
+    <h2>两路单步训练对照（同初值，各一次整批 SGD）</h2>
+    <div class="grid2">
+      <div class="metric">
+        <div class="k">拼包路单步耗时</div>
+        <div class="v mono">{{ "%.4f"|format(result.packed.step_seconds) }} s</div>
+        <div class="hint">损失：{% if result.packed.loss is none %}—{% else %}{{ "%.8f"|format(result.packed.loss) }}{% endif %}{% if result.packed.skipped %}（跳过更新）{% endif %}</div>
+      </div>
+      <div class="metric">
+        <div class="k">逐稿路单步耗时</div>
+        <div class="v mono">{{ "%.4f"|format(result.single.step_seconds) }} s</div>
+        <div class="hint">损失：{% if result.single.loss is none %}—{% else %}{{ "%.8f"|format(result.single.loss) }}{% endif %}{% if result.single.skipped %}（跳过更新）{% endif %}</div>
+      </div>
+    </div>
+    <table style="margin-top:14px">
+      <thead><tr><th>核对项</th><th>阈值</th><th>实测</th><th>结论</th></tr></thead>
+      <tbody>
+      {% for name, ok, detail in result.checks %}
+        <tr>
+          <td>{{ name }}</td>
+          <td class="mono">1e-6</td>
+          <td class="mono">{{ detail }}</td>
+          <td class="{{ 'ok' if ok else 'bad' }}">{{ '通过' if ok else '不通过' }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    <div class="hint" style="margin-top:10px">
+      全批有效下一词目标 {{ result.n_valid_targets }} 个；
+      损失差 {% if result.loss_abs_diff is none %}—{% else %}{{ "%.3e"|format(result.loss_abs_diff) }}{% endif %}，
+      logits 最大绝对差 {{ "%.3e"|format(result.logits_max_abs_diff) }}，
+      更新后参数最大绝对差 {{ "%.3e"|format(result.param_max_abs_diff) }}。
+    </div>
+  </div>
+  {% endif %}
+</div>
+</body>
+</html>
